@@ -1,0 +1,199 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{hyperref}
+\usepackage{enumitem}
+
+\geometry{margin=1in}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+\title{Statistical Methods of Image Denoising}
+\author{\large Artyom Khachatryan, Roman Kasparyan, Arpine Amirkhanyan}
+\date{}
+
+\makeatletter
+\renewcommand{\title}{\LARGE\bfseries Statistical Methods of Image Denoising}
+\makeatother
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Image denoising aims to recover a clear image from an observation degraded by noise. In this project, we study the problem using three different statistical methods. We apply each method to noisy images with clean reference images, then compare the reconstructions using common image-quality measures. This report presents the shared dataset and evaluation setup, followed by one section for each team member to describe their method, assumptions, implementation, and results.
+\end{abstract}
+
+\section{Introduction}
+Digital images may be affected by noise during acquisition, transmission, or storage. Noise can obscure details and reduce image quality, so denoising methods seek an estimate of the underlying clean image from the observed data. This is a statistical problem because the clean image is unknown and the noise process is uncertain.
+
+Our team investigates image denoising using three different methods. The goal is to understand how their assumptions and reconstruction strategies affect the quality of the restored images. Each team member studies one method, while using a common dataset and evaluation framework where possible. This makes it easier to explain the methods individually and compare their results fairly.
+
+\section{Dataset and common evaluation}
+We use the Kaggle dataset \emph{Multi Noises for Image Denoising}. It contains 300 original images and corresponding noisy images organized by noise type. The available types are Gaussian, salt-and-pepper, speckle, quantization, multiplicative, Poisson, and JPEG noise. Clean and noisy files are paired by matching filenames; the decoded images have dimensions $512\times512$ pixels.
+
+Figure~\ref{fig:dataset-noises} shows example clean and noisy images from the dataset. It illustrates the different visible patterns produced by the noise folders.
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{dataset_preview.png}
+    \caption{Examples from the clean image folder and the seven noise types.}
+    \label{fig:dataset-noises}
+\end{figure}
+
+For the MRF experiment, paired images are converted to grayscale and their pixel intensities are normalized to $[0,1]$. The same central crop is used for each clean/noisy pair to preserve pixel correspondence. No extra noise is added. The noise-specific parameter estimates use calibration image pairs, while clean reference images are used as ground truth for evaluation.
+
+\section{Evaluation}
+We compare noisy inputs and denoised outputs using mean squared error (MSE), peak signal-to-noise ratio (PSNR), and structural similarity (SSIM). These general image-quality metrics can be used by all three team members, provided that each method is evaluated against the same aligned clean references with the same image range and preprocessing. The metrics capture different aspects of quality and should be considered together.
+
+Let $x_i$ be a clean reference pixel and $\hat{x}_i$ the corresponding noisy or reconstructed pixel, with $N$ pixels in the image. Mean squared error is
+\[
+    \operatorname{MSE}(x,\hat{x})=\frac{1}{N}\sum_{i=1}^{N}(x_i-\hat{x}_i)^2.
+\]
+MSE averages squared pixel differences, so large errors count more strongly. Zero means a pixel-perfect match; lower values indicate smaller average squared error. MSE depends on the pixel intensity scale, so the methods must use a common range.
+
+Peak signal-to-noise ratio is computed from MSE:
+\[
+    \operatorname{PSNR}=10\log_{10}\!\left(\frac{I_{\max}^2}{\operatorname{MSE}}\right),
+    \qquad I_{\max}=1\text{ for images scaled to }[0,1].
+\]
+PSNR reports error on a logarithmic decibel scale. Higher PSNR means lower MSE; roughly 6 dB higher corresponds to a fourfold reduction in MSE. It is easy to compare, but does not always match perceived quality because it treats pixels independently.
+
+Structural similarity (SSIM) compares local luminance, contrast, and structure. For local windows $u$ and $v$, a common form is
+\[
+    \operatorname{SSIM}(u,v)=
+    \frac{(2\mu_u\mu_v+C_1)(2\sigma_{uv}+C_2)}
+    {(\mu_u^2+\mu_v^2+C_1)(\sigma_u^2+\sigma_v^2+C_2)},
+\]
+where $\mu_u,\mu_v$ are local means, $\sigma_u^2,\sigma_v^2$ are local variances, $\sigma_{uv}$ is local covariance, and $C_1,C_2$ stabilize the calculation. SSIM is averaged over local windows; values closer to 1 indicate greater structural similarity. All team members should use the same SSIM implementation and data range. MSE/PSNR and SSIM may disagree, so report all three.
+
+\section{MRF and MAP denoising}
+\subsection{Method}
+I model the unknown clean grayscale image as a Markov random field (MRF). An MRF represents local dependence: each pixel is directly related to nearby pixels. This encodes the assumption that neighboring pixels often have similar intensities, while allowing boundaries between image regions to have larger differences. In this experiment, each pixel is connected to its horizontal and vertical neighbors.
+
+Let $x_i\in[0,1]$ be the unknown clean intensity at pixel $i$, and let $y_i$ be the observed noisy intensity. Bayes' rule gives the posterior distribution
+\[
+    p(x\mid y) \propto p(y\mid x)\,p(x),
+\]
+where $p(y\mid x)$ is the likelihood describing the assumed noise process and $p(x)$ is the MRF prior describing plausible spatial structure. The maximum a posteriori (MAP) estimate is the image with the highest posterior probability. Equivalently, it minimizes the negative log-posterior:
+\[
+    \hat{x}=\underset{0\leq x_i\leq1}{\operatorname{argmin}}
+    \left[-\log p(y\mid x)
+    +\lambda\sum_{(i,j)\in E}\phi(x_i-x_j)\right].
+\]
+Here, $E$ is the set of horizontal and vertical neighboring pixel pairs, $\phi$ is a pairwise prior penalty, and $\lambda$ controls the balance between fitting the observation and encouraging spatial smoothness. A small $\lambda$ gives more weight to the measured noisy image; a larger $\lambda$ gives more weight to the prior and can oversmooth details.
+
+I compare two priors. The quadratic potential penalizes squared differences, $\phi(d)=\tfrac12(d/s)^2$, and tends to smooth noise but may blur edges. The smoothed absolute-value potential, $\phi(d)=\sqrt{d^2+\epsilon^2}/s$, grows approximately linearly for large differences and can preserve edges better. The likelihood is selected according to the noise type: for example, a Gaussian likelihood for additive Gaussian noise and a scaled Poisson likelihood for count-like noise. The JPEG model is an independent Gaussian approximation, so it does not represent block correlations exactly.
+
+The MAP energy and its gradient are implemented explicitly and minimized numerically with L-BFGS-B. This limited-memory version of BFGS is suitable for the many pixel variables in an image, and its bound constraints keep intensities in $[0,1]$. Noise parameters are estimated from paired calibration images using direct formulas; the clean image itself is estimated by MAP, rather than by a separate maximum-likelihood procedure.
+
+\subsection{Noise likelihoods}
+The likelihood contributes a data-fidelity term $L(x;y)=-\log p(y\mid x)$. Different noise mechanisms imply different likelihoods, so the data term is selected for each folder rather than assuming Gaussian noise for every image. For additive Gaussian noise with standard deviation $\sigma$,
+\[
+    Y_i\mid x_i\sim\mathcal{N}(x_i,\sigma^2),\qquad
+    L_{\mathrm{G}}(x;y)=\frac{1}{2\sigma^2}\sum_i(y_i-x_i)^2.
+\]
+For salt-and-pepper observations, the implementation uses a Gaussian inlier and uniform outlier mixture,
+\[
+    p(y_i\mid x_i)=(1-p)\,\mathcal{N}(y_i;x_i,\sigma^2)+p\,\mathbf{1}_{[0,1]}(y_i),
+\]
+which allows some observations to be poorly explained by the inlier model. For speckle and multiplicative noise it uses a signal-dependent Gaussian variance,
+\[
+    Y_i\mid x_i\sim\mathcal{N}\!\left(gx_i,\sigma^2(x_i^2+a^2)\right),\qquad a=0.02,
+\]
+where $g=1$ for speckle and is estimated for multiplicative noise. The corresponding negative log-likelihood includes both the squared residual divided by its variance and the log-variance term. For Poisson noise, the count model is $K_i\sim\operatorname{Poisson}(c x_i)$ with observed intensity $y_i\approx K_i/c$, giving, up to terms independent of $x$,
+\[
+    L_{\mathrm{P}}(x;y)=\sum_i\left(c x_i-c y_i\log x_i\right).
+\]
+For floor quantization with step $q$, an observed value indicates an interval $[y_i,\min(y_i+q,1)]$ for the latent intensity. The data penalty is the squared distance to that interval divided by a tolerance variance. JPEG uses an independent Gaussian residual approximation; real JPEG errors can be correlated within blocks. Parameters are estimated from paired calibration images using direct formulas. Thus the clean image is obtained by MAP optimization, while calibration does not use a separate numerical maximum-likelihood optimization.
+
+\subsection{Prior energy and numerical optimization}
+The prior has a Gibbs form $p(x)\propto\exp[-\lambda R(x)]$, where
+\[
+    R(x)=\sum_{(i,j)\in E}\phi(x_i-x_j),\qquad
+    p(x\mid y)\propto \exp[-L(x;y)-\lambda R(x)].
+\]
+Taking the negative logarithm yields the objective minimized by the code. The edge set $E$ uses each horizontal and vertical neighbor pair once. With intensity scale $s=0.1$, the quadratic regularizer is
+\[
+    R_{\mathrm{quad}}(x)=\frac{1}{2s^2}\sum_{(i,j)\in E}(x_i-x_j)^2,
+\]
+and the smoothed absolute-value regularizer is
+\[
+    R_{\mathrm{abs}}(x)=\frac{1}{s}\sum_{(i,j)\in E}\sqrt{(x_i-x_j)^2+\epsilon^2},\qquad \epsilon=10^{-3}.
+\]
+The quadratic penalty grows rapidly for large differences, which removes noise but can blur sharp edges. The absolute-value penalty grows nearly linearly for larger differences, so it can preserve boundaries more effectively. The regularization strength $\lambda$ controls the relative influence of either penalty; the same numeric $\lambda$ need not mean identical smoothing for both priors.
+
+L-BFGS-B iteratively updates the full image estimate using the objective and its analytic gradient, while enforcing the pixel bounds $0\leq x_i\leq1$. It uses limited memory to approximate the curvature information needed by a quasi-Newton method, which is more practical than storing a dense Hessian for thousands of pixels. The optimization starts from the noisy image and stops when the objective/gradient convergence rule is met or the iteration limit is reached. The result is a local numerical MAP solution; for nonconvex likelihoods, convergence alone does not guarantee a global optimum.
+
+\subsection{Experiment and results}
+The MRF experiment compares the noisy input to the MAP reconstruction for each available noise type. It examines quadratic and absolute-value priors at several regularization strengths. Table~\ref{tab:artyom-results} reports mean scores over 20 evaluation images. The selected prior and regularization strength are the settings with the highest mean PSNR among the tested grid; since the same sample selected the setting and measured its performance, treat these results as exploratory.
+
+\begin{table}[ht]
+\centering
+\caption{Mean MRF results across 20 evaluation images using L-BFGS-B.}
+\label{tab:artyom-results}
+\small
+\begin{tabular}{llll}
+\toprule
+Noise type & Noisy MSE / PSNR / SSIM & MRF MSE / PSNR / SSIM & Prior and $\lambda$ \\
+\midrule
+Gaussian & 0.00425 / 23.73 / 0.464 & 0.00104 / 30.95 / 0.857 & Absolute, $\lambda=1$ \\
+Salt-and-pepper & 0.01502 / 18.29 / 0.381 & 0.00596 / 25.76 / 0.765 & Quadratic, $\lambda=10$ \\
+Speckle & 0.00118 / 30.21 / 0.729 & 0.00043 / 34.57 / 0.924 & Absolute, $\lambda=1$ \\
+Quantization & 0.00436 / 23.73 / 0.854 & 0.00196 / 27.72 / 0.847 & Quadratic, $\lambda=1$ \\
+Multiplicative & 0.02173 / 17.46 / 0.315 & 0.00440 / 25.32 / 0.677 & Quadratic, $\lambda=1$ \\
+Poisson & 0.00084 / 31.10 / 0.758 & 0.00035 / 34.93 / 0.908 & Absolute, $\lambda=1$ \\
+JPEG & 0.00068 / 33.57 / 0.923 & 0.00059 / 34.22 / 0.932 & Absolute, $\lambda=1$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Interpretation.} In this evaluation sample, the largest PSNR gains occurred for multiplicative, salt-and-pepper, and Gaussian noise. The selected likelihood and prior strength matter, and quantization shows that MSE/PSNR and SSIM can favor different outputs. The table's best settings were selected and evaluated on the same 20-image sample, so they are exploratory rather than unbiased test estimates.
+
+Figure~\ref{fig:mrf-example} gives one example of the original, noisy, and MRF-reconstructed image.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.72\textwidth]{denoised.png}
+    \caption{One clean reference, its noisy observation, and the MRF MAP reconstruction.}
+    \label{fig:mrf-example}
+\end{figure}
+
+\section{Method 2: [method name]}
+\subsection{Method}
+% Replace this text with Roman's description. Explain the statistical idea,
+% assumptions about the noise, main equations, and how the estimate is computed.
+Roman will describe the method used in his part of the project here. Define all symbols and explain the method in clear terms.
+
+\subsection{Experiment and results}
+% Add the noise types evaluated, parameter choices, and results against clean references.
+Describe the experiment setup and report MSE, PSNR, and SSIM where available. Explain the main finding and one limitation.
+
+\section{Method 3: [method name]}
+\subsection{Method}
+% Replace this text with Arpine's description. Explain the statistical idea,
+% assumptions about the noise, main equations, and how the estimate is computed.
+Arpine will describe the method used in her part of the project here. Define all symbols and explain the method in clear terms.
+
+\subsection{Experiment and results}
+% Add the noise types evaluated, parameter choices, and results against clean references.
+Describe the experiment setup and report MSE, PSNR, and SSIM where available. Explain the main finding and one limitation.
+
+\section{Comparison and discussion}
+Compare the three methods using the same images, noise types, and metrics whenever possible. Discuss which method performed best for each noise type and whether the ranking was consistent across MSE, PSNR, and SSIM. Explain how the methods' statistical assumptions help account for their different results. Note any differences in preprocessing, parameter selection, or computational cost that affect the comparison.
+
+\section{Conclusion}
+This project studies image denoising through three statistical approaches. Each method provides a different way to combine information from noisy observations with assumptions about clean images or noise. The final conclusion should summarize the main comparison, identify the method that worked best under the tested conditions, and state the limitations of the experiments.
+
+\section*{Team members}
+\begin{itemize}[leftmargin=*]
+    \item Artyom Khachatryan: MRF and MAP denoising
+    \item Roman Kasparyan: [method name]
+    \item Arpine Amirkhanyan: [method name]
+\end{itemize}
+
+\end{document}

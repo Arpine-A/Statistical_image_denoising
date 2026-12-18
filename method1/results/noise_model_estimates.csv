@@ -1,0 +1,8 @@
+noise,estimated_parameters
+gaussian,"{'sigma': 0.06452863792019363, 'gaussian_sigma': 0.06452863792019363}"
+salt_and_pepper,"{'p': 0.03898493762860082, 'sigma': 0.005814117647058823, 'gaussian_sigma': 0.12361837103214167}"
+speckle,"{'gain': 1.0, 'sigma': 0.07363057640064091, 'gaussian_sigma': 0.0344121127501897}"
+quantization,"{'step': 0.12037804544400063, 'tolerance': 0.01, 'gaussian_sigma': 0.026699177476063738}"
+multiplicative,"{'gain': 0.9255111297468908, 'sigma': 0.3085628984085506, 'gaussian_sigma': 0.1468572530085493}"
+poisson,"{'exposure': 546.5240707348172, 'gaussian_sigma': 0.028675959459447325}"
+jpeg,"{'sigma': 0.02905973452946941, 'gaussian_sigma': 0.02905973452946941}"
