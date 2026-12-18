@@ -1,7 +1,10 @@
 from pathlib import Path
+import sys
 import matplotlib.pyplot as plt
 
-from methods.mrf.denoising import fit_models, denoise
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from MarkovRandomFields.denoising import fit_models, denoise
 from src.dataset import discover_pairs, load_image, split_pairs
 
 root = Path.home() / ".cache/kagglehub/datasets/goutham1208/multi-noises-for-image-denoising/versions/1"
@@ -11,8 +14,8 @@ calibration, test = split_pairs(all_pairs)
 params = fit_models({"gaussian": calibration["gaussian"]}, calibration=270, size=96)
 
 original_path, noisy_path = test["gaussian"][0]
-original = load_image(original_path, 96)
-noisy = load_image(noisy_path, 96)
+original = load_image(original_path, 80)
+noisy = load_image(noisy_path, 80)
 
 denoised, converged, iterations, message = denoise(
     noisy, "gaussian", params["gaussian"],

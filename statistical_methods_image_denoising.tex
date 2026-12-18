@@ -10,6 +10,21 @@
 \usepackage{float}
 \usepackage{hyperref}
 \usepackage{enumitem}
+\usepackage{tikz,pgfplots}
+\pgfplotsset{compat=1.18}
+\definecolor{ink}{HTML}{17394A}
+\definecolor{accent}{HTML}{146A69}
+\definecolor{pale}{HTML}{EBF5F3}
+\definecolor{rulegray}{HTML}{A9B9BF}
+\newcommand{\wavepanel}[3]{%
+  \begin{scope}[shift={(#1,0)}]
+    \begin{scope}[x=.465517cm,y=4.02cm]
+      \draw[rulegray,thin] (0,0)--(5.8,0);
+      \draw[accent,line width=.85pt,line join=round] plot coordinates {#3};
+    \end{scope}
+    \node[anchor=north,align=center,text=ink,font=\small\bfseries,
+      inner sep=1pt] at (1.35,-2.52) {#2};
+  \end{scope}}
 
 \geometry{margin=1in}
 \setlength{\parskip}{0.45em}
@@ -36,7 +51,7 @@ Digital images may be affected by noise during acquisition, transmission, or sto
 Our team investigates image denoising using three different methods. The goal is to understand how their assumptions and reconstruction strategies affect the quality of the restored images. Each team member studies one method, while using a common dataset and evaluation framework where possible. This makes it easier to explain the methods individually and compare their results fairly.
 
 \section{Dataset and common evaluation}
-We use the Kaggle dataset \emph{Multi Noises for Image Denoising}. It contains 300 original images and corresponding noisy images organized by noise type. The available types are Gaussian, salt-and-pepper, speckle, quantization, multiplicative, Poisson, and JPEG noise. Clean and noisy files are paired by matching filenames; the decoded images have dimensions $512\times512$ pixels.
+We use the Kaggle dataset \emph{Multi Noises for Image Denoising} \cite{dataset}. It contains 300 original images and corresponding noisy images organized by noise type. The available types are Gaussian, salt-and-pepper, speckle, quantization, multiplicative, Poisson, and JPEG noise. Clean and noisy files are paired by matching filenames; the decoded images have dimensions $512\times512$ pixels.
 
 Figure~\ref{fig:dataset-noises} shows example clean and noisy images from the dataset. It illustrates the different visible patterns produced by the noise folders.
 \begin{figure}[htbp]
@@ -49,7 +64,8 @@ Figure~\ref{fig:dataset-noises} shows example clean and noisy images from the da
 For the MRF experiment, paired images are converted to grayscale and their pixel intensities are normalized to $[0,1]$. The same central crop is used for each clean/noisy pair to preserve pixel correspondence. No extra noise is added. The noise-specific parameter estimates use calibration image pairs, while clean reference images are used as ground truth for evaluation.
 
 \section{Evaluation}
-We compare noisy inputs and denoised outputs using mean squared error (MSE), peak signal-to-noise ratio (PSNR), and structural similarity (SSIM). These general image-quality metrics can be used by all three team members, provided that each method is evaluated against the same aligned clean references with the same image range and preprocessing. The metrics capture different aspects of quality and should be considered together.
+We compare noisy inputs and denoised outputs using mean squared error (MSE), peak signal-to-noise ratio (PSNR), and structural similarity (SSIM).
+% These general image-quality metrics can be used by all three team members, provided that each method is evaluated against the same aligned clean references with the same image range and preprocessing. The metrics capture different aspects of quality and should be considered together.
 
 Let $x_i$ be a clean reference pixel and $\hat{x}_i$ the corresponding noisy or reconstructed pixel, with $N$ pixels in the image. Mean squared error is
 \[
@@ -70,11 +86,12 @@ Structural similarity (SSIM) compares local luminance, contrast, and structure. 
     \frac{(2\mu_u\mu_v+C_1)(2\sigma_{uv}+C_2)}
     {(\mu_u^2+\mu_v^2+C_1)(\sigma_u^2+\sigma_v^2+C_2)},
 \]
-where $\mu_u,\mu_v$ are local means, $\sigma_u^2,\sigma_v^2$ are local variances, $\sigma_{uv}$ is local covariance, and $C_1,C_2$ stabilize the calculation. SSIM is averaged over local windows; values closer to 1 indicate greater structural similarity. All team members should use the same SSIM implementation and data range. MSE/PSNR and SSIM may disagree, so report all three.
+where $\mu_u,\mu_v$ are local means, $\sigma_u^2,\sigma_v^2$ are local variances, $\sigma_{uv}$ is local covariance, and $C_1,C_2$ stabilize the calculation. SSIM is averaged over local windows; values closer to 1 indicate greater structural similarity.
+% All team members should use the same SSIM implementation and data range. MSE/PSNR and SSIM may disagree, so report all three.
 
 \section{MRF and MAP denoising}
 \subsection{Method}
-I model the unknown clean grayscale image as a Markov random field (MRF). An MRF represents local dependence: each pixel is directly related to nearby pixels. This encodes the assumption that neighboring pixels often have similar intensities, while allowing boundaries between image regions to have larger differences. In this experiment, each pixel is connected to its horizontal and vertical neighbors.
+We model the unknown clean grayscale image as a Markov random field (MRF). An MRF represents local dependence: each pixel is directly related to nearby pixels. This encodes the assumption that neighboring pixels often have similar intensities, while allowing boundaries between image regions to have larger differences. In this experiment, each pixel is connected to its horizontal and vertical neighbors.
 
 Let $x_i\in[0,1]$ be the unknown clean intensity at pixel $i$, and let $y_i$ be the observed noisy intensity. Bayes' rule gives the posterior distribution
 \[
@@ -88,7 +105,7 @@ where $p(y\mid x)$ is the likelihood describing the assumed noise process and $p
 \]
 Here, $E$ is the set of horizontal and vertical neighboring pixel pairs, $\phi$ is a pairwise prior penalty, and $\lambda$ controls the balance between fitting the observation and encouraging spatial smoothness. A small $\lambda$ gives more weight to the measured noisy image; a larger $\lambda$ gives more weight to the prior and can oversmooth details.
 
-I compare two priors. The quadratic potential penalizes squared differences, $\phi(d)=\tfrac12(d/s)^2$, and tends to smooth noise but may blur edges. The smoothed absolute-value potential, $\phi(d)=\sqrt{d^2+\epsilon^2}/s$, grows approximately linearly for large differences and can preserve edges better. The likelihood is selected according to the noise type: for example, a Gaussian likelihood for additive Gaussian noise and a scaled Poisson likelihood for count-like noise. The JPEG model is an independent Gaussian approximation, so it does not represent block correlations exactly.
+We compare two priors. The quadratic potential penalizes squared differences, $\phi(d)=\tfrac12(d/s)^2$, and tends to smooth noise but may blur edges. The smoothed absolute-value potential, $\phi(d)=\sqrt{d^2+\epsilon^2}/s$, grows approximately linearly for large differences and can preserve edges better. The likelihood is selected according to the noise type: for example, a Gaussian likelihood for additive Gaussian noise and a scaled Poisson likelihood for count-like noise. The JPEG model is an independent Gaussian approximation, so it does not represent block correlations exactly.
 
 The MAP energy and its gradient are implemented explicitly and minimized numerically with L-BFGS-B. This limited-memory version of BFGS is suitable for the many pixel variables in an image, and its bound constraints keep intensities in $[0,1]$. Noise parameters are estimated from paired calibration images using direct formulas; the clean image itself is estimated by MAP, rather than by a separate maximum-likelihood procedure.
 
@@ -131,29 +148,29 @@ The quadratic penalty grows rapidly for large differences, which removes noise b
 L-BFGS-B iteratively updates the full image estimate using the objective and its analytic gradient, while enforcing the pixel bounds $0\leq x_i\leq1$. It uses limited memory to approximate the curvature information needed by a quasi-Newton method, which is more practical than storing a dense Hessian for thousands of pixels. The optimization starts from the noisy image and stops when the objective/gradient convergence rule is met or the iteration limit is reached. The result is a local numerical MAP solution; for nonconvex likelihoods, convergence alone does not guarantee a global optimum.
 
 \subsection{Experiment and results}
-The MRF experiment compares the noisy input to the MAP reconstruction for each available noise type. It examines quadratic and absolute-value priors at several regularization strengths. Table~\ref{tab:artyom-results} reports mean scores over 20 evaluation images. The selected prior and regularization strength are the settings with the highest mean PSNR among the tested grid; since the same sample selected the setting and measured its performance, treat these results as exploratory.
+The MRF experiment compares the noisy input to the MAP reconstruction for each available noise type. Noise parameters are estimated from 270 calibration image pairs. The held-out evaluation set contains 30 images selected by the shared seed-42 split. We examine quadratic and absolute-value priors at several regularization strengths. Table~\ref{tab:artyom-results} reports mean scores over the 30 held-out images. For each noise type, the table shows the matched-likelihood grid setting with the highest mean PSNR. Since this setting is selected using the same 30 images used to report its score, the selected MAP scores are exploratory; prior and regularization strength should be selected using calibration data for an unbiased test estimate.
 
 \begin{table}[ht]
 \centering
-\caption{Mean MRF results across 20 evaluation images using L-BFGS-B.}
+\caption{Mean MRF results across 30 held-out images using L-BFGS-B.}
 \label{tab:artyom-results}
 \small
 \begin{tabular}{llll}
 \toprule
 Noise type & Noisy MSE / PSNR / SSIM & MRF MSE / PSNR / SSIM & Prior and $\lambda$ \\
 \midrule
-Gaussian & 0.00425 / 23.73 / 0.464 & 0.00104 / 30.95 / 0.857 & Absolute, $\lambda=1$ \\
-Salt-and-pepper & 0.01502 / 18.29 / 0.381 & 0.00596 / 25.76 / 0.765 & Quadratic, $\lambda=10$ \\
-Speckle & 0.00118 / 30.21 / 0.729 & 0.00043 / 34.57 / 0.924 & Absolute, $\lambda=1$ \\
-Quantization & 0.00436 / 23.73 / 0.854 & 0.00196 / 27.72 / 0.847 & Quadratic, $\lambda=1$ \\
-Multiplicative & 0.02173 / 17.46 / 0.315 & 0.00440 / 25.32 / 0.677 & Quadratic, $\lambda=1$ \\
-Poisson & 0.00084 / 31.10 / 0.758 & 0.00035 / 34.93 / 0.908 & Absolute, $\lambda=1$ \\
-JPEG & 0.00068 / 33.57 / 0.923 & 0.00059 / 34.22 / 0.932 & Absolute, $\lambda=1$ \\
+Gaussian & 0.00412 / 23.87 / 0.507 & 0.00124 / 30.28 / 0.865 & Absolute, $\lambda=1.0$ \\
+Salt-and-pepper & 0.01586 / 18.05 / 0.412 & 0.00802 / 25.18 / 0.728 & Quadratic, $\lambda=10.0$ \\
+Speckle & 0.00122 / 30.27 / 0.757 & 0.00052 / 33.84 / 0.935 & Absolute, $\lambda=1.0$ \\
+Quantization & 0.00451 / 23.71 / 0.862 & 0.00233 / 27.18 / 0.858 & Quadratic, $\lambda=1.0$ \\
+Multiplicative & 0.02268 / 17.51 / 0.342 & 0.00657 / 23.75 / 0.674 & Quadratic, $\lambda=1.0$ \\
+Poisson & 0.00082 / 31.25 / 0.785 & 0.00037 / 34.71 / 0.921 & Absolute, $\lambda=1.0$ \\
+JPEG & 0.00080 / 33.47 / 0.921 & 0.00070 / 34.12 / 0.930 & Absolute, $\lambda=1.0$ \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\textbf{Interpretation.} In this evaluation sample, the largest PSNR gains occurred for multiplicative, salt-and-pepper, and Gaussian noise. The selected likelihood and prior strength matter, and quantization shows that MSE/PSNR and SSIM can favor different outputs. The table's best settings were selected and evaluated on the same 20-image sample, so they are exploratory rather than unbiased test estimates.
+\textbf{Interpretation.} The largest PSNR gains in this sample were for multiplicative, salt-and-pepper, and Gaussian noise. Since each setting was selected and scored on the same 30 images, these results are exploratory rather than unbiased estimates of test performance.
 
 Figure~\ref{fig:mrf-example} gives one example of the original, noisy, and MRF-reconstructed image.
 \begin{figure}[H]
@@ -173,27 +190,314 @@ Roman will describe the method used in his part of the project here. Define all 
 % Add the noise types evaluated, parameter choices, and results against clean references.
 Describe the experiment setup and report MSE, PSNR, and SSIM where available. Explain the main finding and one limitation.
 
-\section{Method 3: [method name]}
-\subsection{Method}
-% Replace this text with Arpine's description. Explain the statistical idea,
-% assumptions about the noise, main equations, and how the estimate is computed.
-Arpine will describe the method used in her part of the project here. Define all symbols and explain the method in clear terms.
+
+
+\section{Wavelet denoising with BayesShrink}
+\label{sec:wavelet}
+\subsection{Observation model}
+For wavelet denoising, we consider a single grayscale image, or one channel of a color image. Let $Y$ be the observed array of pixel intensities, $X$ the unknown clean array, and $\xi$ the noise. We assume that the entries of $\xi$ are independent Gaussian variables with mean zero and common variance $\sigma^2$, independent of $X$. The observation model is
+\begin{equation}\label{eq:image}
+ Y=X+\xi .
+\end{equation}
+A wavelet transform expresses an image through local averages and local contrasts. To denoise, we transform the noisy image, threshold the coefficients that record contrasts (the detail coefficients), and invert the transform to obtain the estimate $\widehat X$~\cite{mallatbook}. BayesShrink supplies the thresholds.
+
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,box/.style={draw=ink!65,rounded corners=2pt,align=center,text=ink,minimum height=.85cm,font=\small},arr/.style={->,>=stealth,draw=ink}]
+\node[box,fill=pale,text width=2.1cm] (y) at (0,0) {Noisy image\\$Y$};
+\node[box,text width=2.20cm] (w) at (3.35,0) {Wavelet\\transform};
+\node[box,text width=2.95cm] (a) at (7.4,.65) {Keep coarse averages};
+\node[box,text width=2.95cm,fill=pale] (s) at (7.4,-.65) {Threshold details};
+\node[box,text width=2.60cm] (o) at (11.70,0) {Inverse transform\\Estimate $\widehat X$};
+\draw[arr](y)--(w);
+\draw[arr](w.east)--++(.5,0)|-(a.west);\draw[arr](w.east)--++(.5,0)|-(s.west);
+\draw[arr](a.east)--++(.55,0)|-(o.west);\draw[arr](s.east)--++(.55,0)|-(o.west);
+\end{tikzpicture}
+\caption{BayesShrink estimates the noise once from the finest diagonal details and chooses a threshold for each group of details at a given scale and orientation. The inverse transform combines the coarse averages with the estimated details.}
+\end{figure}
+
+\subsection{Wavelets}
+A \emph{scaling function} $\eta$ gives the weights for a local average, and a \emph{mother wavelet} $\psi$ gives the weights for a local contrast; the integral of $\psi$ is zero, so constant intensity gives zero contrast. For the Haar wavelet used in the experiments, $\eta=1$ on $[0,1)$, and $\psi=+1$ on the first half of that interval and $-1$ on the second half. Shifted and dilated copies of $\psi$ compare neighborhoods at different locations and scales~\cite{mallatbook}. The Haar transform is orthonormal: its weight arrays have unit length and are mutually orthogonal, so it preserves sums of squares.
+
+% \begin{figure}[ht]
+% \centering
+% \begin{tikzpicture}[scale=.76,x=1cm,y=1cm]
+% \wavepanel{0.00}{Haar}{%
+% (0.000,0.000) (0.669,0.000) (0.669,0.570) (2.900,0.570) (2.900,-0.570) (5.131,-0.570) (5.131,0.000) (5.800,0.000)}
+% \end{tikzpicture}
+
+% \caption{Haar compares two adjacent averages.}
+% \end{figure}
+
+\textbf{The Haar transform on four pixels.}
+For two adjacent intensities $b_1$ and $b_2$, the approximation coefficient $\alpha$ and detail coefficient $\gamma$ are
+\begin{equation}\label{eq:haar}
+ \alpha=\frac{b_1+b_2}{\sqrt{2}},\quad \gamma=\frac{b_1-b_2}{\sqrt{2}},
+ \qquad b_1=\frac{\alpha+\gamma}{\sqrt{2}},\quad b_2=\frac{\alpha-\gamma}{\sqrt{2}}.
+\end{equation}
+For an image, apply these operations along each row and then down each column. The letters $\mathrm{L}$ (normalized sum) and $\mathrm{H}$ (normalized difference) label the outcome: the first letter names the operation along a row, the second the operation down a column. For the noisy block below, the four outputs are
+\begin{equation}\label{eq:block}
+\begin{pmatrix}40&80\\42&78\end{pmatrix}
+ \longmapsto
+ \begin{aligned}
+ w_{\mathrm{LL}}&=(40+80+42+78)/2=120 &&\text{(average)},\\
+ w_{\mathrm{HL}}&=(40-80+42-78)/2=-38 &&\text{(column contrast)},\\
+ w_{\mathrm{LH}}&=(40+80-42-78)/2=0 &&\text{(row contrast)},\\
+ w_{\mathrm{HH}}&=(40-80-42+78)/2=-2 &&\text{(diagonal detail)}.
+ \end{aligned}
+\end{equation}
+The negative $w_{\mathrm{HL}}$ tells us that the right side is brighter. The zero $w_{\mathrm{LH}}$ says that the two rows have the same mean. The small $w_{\mathrm{HH}}$ measures how much the left--right contrast changes from one row to the next.
+
+\textbf{Subbands and scale.}
+
+Collecting each kind of coefficient over all blocks gives four arrays called \emph{subbands}. $\mathrm{HL}$ responds to left--right changes (often vertical edges), $\mathrm{LH}$ to top--bottom changes, and $\mathrm{HH}$ to changes in both directions; $\mathrm{LL}$ is a coarser approximation of the image.
+
+One round of decomposition is a \emph{level}. Level $\ell=1$ gives the finest details, and each further level decomposes only the preceding $\mathrm{LL}$ array, so it measures contrast at a coarser \emph{scale}. With $J$ levels, let $A_J$ be the final $\mathrm{LL}$ array; reconstruction uses $A_J$ and the three detail bands from every level~\cite{mallatbook}.
+
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,text=ink]
+\begin{scope}[x=.9cm,y=.65cm]
+\fill[pale] (0,2) rectangle (2,4);
+\draw[ink] (0,0) rectangle (4,4) (0,2)--(4,2) (2,0)--(2,4);
+\node at (1,3){$\mathrm{LL}_1$};\node at (3,3){$\mathrm{HL}_1$};\node at (1,1){$\mathrm{LH}_1$};\node at (3,1){$\mathrm{HH}_1$};
+\end{scope}
+\draw[->,>=stealth,ink] (3.9,1.3)--(6.35,1.3) node[midway,above,font=\footnotesize]{split $\mathrm{LL}_1$};
+\begin{scope}[shift={(6.65,0)},x=1.10cm,y=.65cm]
+\fill[pale] (0,3) rectangle (1,4);
+\draw[ink] (0,0) rectangle (4,4) (0,2)--(4,2) (2,0)--(2,4) (0,3)--(2,3) (1,2)--(1,4);
+\node at (3,3){$\mathrm{HL}_1$};\node at (1,1){$\mathrm{LH}_1$};\node at (3,1){$\mathrm{HH}_1$};
+\foreach \xx/\yy/\lab in {.5/3.5/\mathrm{LL},1.5/3.5/\mathrm{HL},.5/2.5/\mathrm{LH},1.5/2.5/\mathrm{HH}}{\node[font=\footnotesize] at (\xx,\yy){$\lab_2$};}
+\end{scope}
+\end{tikzpicture}
+\caption{A two-level decomposition. The subscript gives the level. For $J=2$, the shaded $\mathrm{LL}_2$ block contains $A_2$.}
+\end{figure}
+
+\subsection{Thresholding}
+Clean details are small in nearly uniform regions, while edges and textures concentrate the detail energy in relatively few large coefficients. White noise, in contrast, has the same variance at every position. This difference motivates wavelet shrinkage~\cite{mallatbook}.
+
+Let $W$ be the orthonormal transform matrix, so $WW^{\mathsf T}=I$ and $WY=WX+W\xi$. For a location $k$ in a detail subband $B$ (a level and orientation), the observed coefficient $z$, clean coefficient $\theta$ and noise $\nu$ satisfy
+\begin{equation}\label{eq:coefficient}
+ \underbrace{(WY)_{B,k}}_{z}=
+\underbrace{(WX)_{B,k}}_{\theta}+ \underbrace{(W\xi)_{B,k}}_{\nu},
+ \qquad \nu\sim\mathcal N(0,\sigma^2),
+\end{equation}
+because the transformed noise has covariance $W(\sigma^2 I)W^{\mathsf T}=\sigma^2 I$, so its coefficients are independent. A small observed detail may therefore be mostly noise, although some small details also represent real structure.
+
+
+
+
+For a threshold $T\ge 0$, both rules below set a detail to zero when $|z|\le T$. For larger magnitudes, the \emph{hard} rule keeps $z$ and the \emph{soft} rule subtracts $T$ from $|z|$:
+\begin{equation}\label{eq:threshold}
+ \delta_T^{\rm hard}(z)=\begin{cases}0,&|z|\le T,\\ z,&|z|>T,\end{cases}
+ \qquad S_T(z)=\operatorname{sign}(z)\max\{|z|-T,0\}.
+\end{equation}
+For example, with $T=4$ both rules take $-2$ to zero, while $-38$ becomes $-38$ (hard) or $-34$ (soft). Soft thresholding changes continuously with $z$, at the cost of shrinking even large contrasts~\cite{mallatbook}. A larger $T$ suppresses more noise but can erase faint texture.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1.18cm,y=.66cm,font=\footnotesize]
+\draw[->,>=stealth,rulegray] (-3.3,0)--(3.55,0) node[right,text=ink] {$z$};
+\draw[->,>=stealth,rulegray] (0,-3.1)--(0,3.2) node[above,text=ink] {Estimate};
+\foreach \x/\lab in {-1/-T,1/T}{\draw[rulegray] (\x,-2.9)--(\x,2.65);\node[below] at (\x,-2.92){$\lab$};}
+\draw[ink,thick,dashed] (-3,-3)--(-1,-1) (1,1)--(3,3);
+\draw[accent,thick] (-3,-2)--(-1,0)--(1,0)--(3,2);
+\foreach \x in {-1,1}{\draw[ink,fill=white] (\x,\x) circle[radius=2pt];\fill[accent] (\x,0) circle[radius=1.7pt];}
+\draw[ink,thick,dashed] (3.9,1.1)--(4.45,1.1) node[right,text=ink]{Hard};
+\draw[accent,thick] (3.9,.3)--(4.45,.3) node[right,text=ink]{Soft};
+\end{tikzpicture}
+\caption{Estimated detail as a function of the observed coefficient. Open circles show the jumps in the hard rule.}
+\end{figure}
+
+
+
+
+
+\subsection{Bayesian threshold selection}
+We use a separate soft threshold for each detail subband: at the same noise level, a band with stronger clean contrasts receives a smaller threshold. BayesShrink chooses it by modeling the clean coefficients of each band~\cite{chang}.
+
+
+\textbf{Likelihood and prior.}
+In \eqref{eq:coefficient}, fixing $\theta$ leaves only the Gaussian noise random, so
+\begin{equation}\label{eq:likelihood}
+ p(z\mid\theta)=\frac{1}{\sqrt{2\pi}\,\sigma}
+ \exp\!\left[-\frac{(z-\theta)^2}{2\sigma^2}\right].
+\end{equation}
+For the clean coefficients of subband $B$, we use a centered generalized Gaussian prior, which represents a sharp peak near zero together with occasional large contrasts. With scale $\tau_B>0$, shape $\beta_B>0$ and the gamma function $\Gamma$, its density and variance $\sigma_{\theta,B}^2$ are
+\begin{equation}\label{eq:prior}
+ p_B(\theta)=\frac{\beta_B}{2\tau_B\Gamma(1/\beta_B)}
+ \exp\!\left[-\left(\frac{|\theta|}{\tau_B}\right)^{\beta_B}\right],
+ \qquad
+ \sigma_{\theta,B}^2=\tau_B^2\frac{\Gamma(3/\beta_B)}{\Gamma(1/\beta_B)} .
+\end{equation}
+The cases $\beta_B=1$ and $\beta_B=2$ are the Laplace and Gaussian priors; values around $0.5$ to $1$ are typical for the detail coefficients of natural images~\cite{chang}.
+
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\pgfplotsset{ggdaxis/.style={
+  width=.47\linewidth,
+  height=4.65cm,
+  xmin=-8,xmax=8,
+  xtick={-8,-4,0,4,8},
+  xlabel={Clean coefficient $\theta$},
+  ymin=0.0,
+  ytick={0.5, 1, 1.5, 2, 2.5},
+  yticklabels={$0.5$, $1$, $1.5$, $2$, $2.5$},
+  tick label style={font=\scriptsize},
+  label style={font=\small},
+  title style={font=\small},
+  grid=major,
+  grid style={black!12},
+  enlarge y limits=false,
+  legend style={
+    draw=none,
+    fill=none,
+    font=\scriptsize,
+    at={(.5,-.25)},
+    anchor=north
+  },
+  legend columns=2,
+  domain=-1:1,
+  samples=161,
+  variable=\x,
+}}
+
+\begin{axis}[
+  ggdaxis,
+  name=shapeplot,
+  title={Fixed standard deviation},
+  ylabel={Density},
+  ymax=3
+]
+\addplot[accent,thick]
+  ({8*\x*abs(\x)},
+   {sqrt(120)/4*exp(-sqrt(abs(8*\x*abs(\x))*sqrt(120)))});
+\addlegendentry{$\beta_B=0.5$}
+
+\addplot[ink,thick,dashed]
+  ({8*\x*abs(\x)},
+   {1/sqrt(2)*exp(-sqrt(2)*abs(8*\x*abs(\x)))});
+\addlegendentry{$\beta_B=1$}
+\end{axis}
+
+\begin{axis}[
+  ggdaxis,
+  at={(shapeplot.east)},
+  anchor=west,
+  xshift=1.2cm,
+  title={Fixed shape},
+  ymax=0.6,
+  ytick={0.1,0.2, 0.3, 0.4, 0.5},
+  yticklabels={$0.1$, $0.2$, $0.3$, $0.4$, $0.5$}
+]
+\addplot[accent,thick]
+  ({8*\x*abs(\x)},
+   {0.5*exp(-abs(8*\x*abs(\x)))});
+\addlegendentry{$s_B=1$}
+
+\addplot[ink,thick,dashed]
+  ({8*\x*abs(\x)},
+   {0.25*exp(-abs(8*\x*abs(\x))/2)});
+\addlegendentry{$s_B=2$}
+\end{axis}
+
+\end{tikzpicture}
+\caption{Generalized Gaussian densities.
+Left: $\sigma_{\theta,B}=1$ for both shapes.
+The smaller shape parameter produces a sharper peak
+and heavier tails.
+Right: $\beta_B=1$ for both scales.
+Increasing $s_B$ spreads the density.
+Both plots use a logarithmic density scale.}
+\label{fig:ggd}
+\end{figure}
+
+
+\textbf{Bayes risk.}
+BayesShrink restricts the estimate to the soft rule $S_T$ in \eqref{eq:threshold} and chooses a single threshold for the band. For a candidate $T$, the Bayes risk $\rho_B(T)$ is the average squared error over clean coefficients and the observations they could produce, and $T_B^\star$ denotes its minimizer:
+\begin{equation}\label{eq:risk}
+ \rho_B(T)=\int_{\mathbb R}\int_{\mathbb R}
+ [S_T(z)-\theta]^2p(z\mid\theta)p_B(\theta)\,dz\,d\theta,
+ \qquad T_B^\star\in\arg\min_{T\geq 0}\rho_B(T).
+\end{equation}
+Since the transform is orthonormal, squared error in the coefficients equals squared error in the reconstructed image. No closed-form minimizer is known for this prior family, but the BayesShrink threshold gives a risk close to the numerical optimum~\cite{chang}:
+\begin{equation}\label{eq:bs}
+ {T_B=\frac{\sigma^2}{\sigma_{\theta,B}}}.
+\end{equation}
+Only the clean standard deviation enters \eqref{eq:bs}, so the shape $\beta_B$ need not be estimated.
+
+
+\subsection{Estimation from one noisy image}
+\textbf{1. Transform and estimate the noise once.}
+Apply the orthonormal transform to $Y$ through level $J$, keeping $A_J$ and all detail bands. Write $z_{B,k}$ for the coefficient at location $k$ of band $B$, and let $\Omega_{\mathrm{HH}_1}$ be the set of locations in the finest diagonal band. The median-based noise estimate is~\cite{chang}
+\begin{equation}\label{eq:mad}
+ \widehat\sigma=\frac{\operatorname{median}_{k\in\Omega_{\mathrm{HH}_1}}
+ |z_{\mathrm{HH}_1,k}|}{0.6745}.
+\end{equation}
+Most details in this band are weak, so the median limits the influence of a few strong edges; $0.6745$ is the median absolute value of a standard normal variable.
+
+\textbf{2. Threshold each detail band.}
+Let $M_B$ be the number of locations in $B$. Independence and zero means give a mean squared observed coefficient of $\sigma_{\theta,B}^2+\sigma^2$, so
+\begin{equation}\label{eq:plug}
+ \widehat\sigma_{\theta,B}=\sqrt{\max\!\left\{\frac{1}{M_B}\sum_{k\in B}z_{B,k}^2-\widehat\sigma^2,0\right\}},
+ \qquad \widehat T_B=\frac{\widehat\sigma^2}{\widehat\sigma_{\theta,B}} .
+\end{equation}
+Apply $S_{\widehat T_B}$ to every detail in $B$. If $\widehat\sigma_{\theta,B}=0$ while $\widehat\sigma>0$, set all details in that band to zero.
+
+\textbf{3. Reconstruct.}
+Apply the inverse transform to $A_J$ and the thresholded details. For the block in \eqref{eq:block}, suppose $\widehat\sigma=4$ and the mean squares over the full $\mathrm{HL}$, $\mathrm{LH}$ and $\mathrm{HH}$ bands are $80$, $32$ and $20$. Then $\widehat\sigma_{\theta,B}=8,4,2$ and the thresholds are $2,4,8$. With $w_{\mathrm{LL}}=120$ retained, soft thresholding and inverse Haar reconstruction give
+\begin{equation}\label{eq:recon}
+ (w_{\mathrm{LL}},w_{\mathrm{HL}},w_{\mathrm{LH}},w_{\mathrm{HH}})=(120,-38,0,-2)\;\longmapsto\;(120,-36,0,0)
+ \;\longmapsto\;\begin{pmatrix}42&78\\42&78\end{pmatrix}.
+\end{equation}
+The noise-induced row difference is removed, while the main left--right contrast is kept.
+
 
 \subsection{Experiment and results}
-% Add the noise types evaluated, parameter choices, and results against clean references.
-Describe the experiment setup and report MSE, PSNR, and SSIM where available. Explain the main finding and one limitation.
+The setup follows the dataset and evaluation sections above. Images were processed in grayscale with a single procedure for all noise types: Haar wavelet, $J=3$, BayesShrink soft thresholding. Table~\ref{tab:results} reports mean PSNR and SSIM against the originals, together with the estimated noise level $\widehat\sigma$ (on the 0--255 intensity scale).
 
-\section{Comparison and discussion}
-Compare the three methods using the same images, noise types, and metrics whenever possible. Discuss which method performed best for each noise type and whether the ranking was consistent across MSE, PSNR, and SSIM. Explain how the methods' statistical assumptions help account for their different results. Note any differences in preprocessing, parameter selection, or computational cost that affect the comparison.
+\begin{table}[H]
+\centering
+\caption{Mean PSNR (dB) and SSIM for each noise type (Haar, $J=3$, BayesShrink soft thresholding).}
+\label{tab:results}
+\begin{tabular}{lccccc}
+\hline
+ & & \multicolumn{2}{c}{Noisy} & \multicolumn{2}{c}{Denoised} \\
+Noise & $\hat{\sigma}$ & PSNR & SSIM & PSNR & SSIM \\
+\hline
+Gaussian & 16.54 & 23.38 & 0.435 & 28.14 & 0.709 \\
+Poisson & 7.52 & 30.55 & 0.753 & 33.07 & 0.866 \\
+Speckle & 7.70 & 29.19 & 0.728 & 31.35 & 0.825 \\
+Multiplicative & 27.78 & 16.68 & 0.316 & 20.46 & 0.496 \\
+Quantization & 2.30 & 23.51 & 0.789 & 23.52 & 0.791 \\
+JPEG & 0.61 & 32.00 & 0.899 & 32.01 & 0.899 \\
+Salt and pepper & 4.82 & 18.06 & 0.375 & 18.14 & 0.377 \\
+\hline
+\end{tabular}
+\end{table}
+
+The largest gain was for Gaussian noise, which matches the model assumed by BayesShrink: PSNR rose from 23.38 to 28.14~dB and SSIM from 0.435 to 0.709. Poisson, speckle and multiplicative noise also improved, although their noise depends on intensity and a single noise estimate only approximates it; multiplicative noise remained the hardest, at 20.46~dB. JPEG and quantization were almost unchanged because their estimated noise levels were small, giving little shrinkage. Salt-and-pepper noise also barely improved: it alters isolated pixels by large amounts, which the median-based estimate largely ignores and soft thresholding does not remove well.
+
+Overall, Haar BayesShrink works for random noise spread over the whole image, but not for compression, quantization or impulse distortions. Its main limitations are the assumption of additive white Gaussian noise, the weakening of edges by shrinkage, and the independent treatment of neighboring coefficients that describe the same edge.
+
 
 \section{Conclusion}
 This project studies image denoising through three statistical approaches. Each method provides a different way to combine information from noisy observations with assumptions about clean images or noise. The final conclusion should summarize the main comparison, identify the method that worked best under the tested conditions, and state the limitations of the experiments.
 
-\section*{Team members}
-\begin{itemize}[leftmargin=*]
-    \item Artyom Khachatryan: MRF and MAP denoising
-    \item Roman Kasparyan: [method name]
-    \item Arpine Amirkhanyan: [method name]
-\end{itemize}
+% \section*{Team members}
+% \begin{itemize}[leftmargin=*]
+%     \item Artyom Khachatryan: MRF and MAP denoising
+%     \item Roman Kasparyan: [method name]
+%     \item Arpine Amirkhanyan: [method name]
+% \end{itemize}
 
+\begin{thebibliography}{9}
+\bibitem{chang} S. G. Chang, B. Yu, and M. Vetterli. \href{https://doi.org/10.1109/83.862633}{Adaptive wavelet thresholding for image denoising and compression}. \emph{IEEE Trans. Image Process.}, 9(9), 1532--1546, 2000.
+\bibitem{mallatbook} S. Mallat. \emph{A Wavelet Tour of Signal Processing: The Sparse Way}. 3rd ed., Academic Press, 2009.
+\bibitem{dataset} Goutham1208. \emph{Multi Noises for Image Denoising}. Kaggle dataset. \url{https://www.kaggle.com/datasets/goutham1208/multi-noises-for-image-denoising}
+\end{thebibliography}
 \end{document}
