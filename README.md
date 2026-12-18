@@ -38,7 +38,7 @@ From the project root:
 ```bash
 python -m pip install numpy pillow scipy scikit-image matplotlib kagglehub
 python -c 'import kagglehub; print(kagglehub.dataset_download("goutham1208/multi-noises-for-image-denoising"))'
-python -m method1.denoising
+python -m MarkovRandomFields.denoising
 ```
 
 The results are saved in `method1/results/`. Add the other two implementations and their results to `method2/` and `method3/`, importing the shared dataset and evaluation functions from `src/`.
